@@ -16,7 +16,7 @@ scheduler:
 
 # Database Configuration
 database:
-  url: sqlite:///data/openmate.db  # database connection URL
+  url: sqlite+aiosqlite:///data/openmate.db  # database connection URL (async driver)
   echo: false                      # echo SQL statements (for debugging)
 
 # API Server Configuration (optional)
