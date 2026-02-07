@@ -14,9 +14,8 @@
       "args": [
         "-y",
         "@modelcontextprotocol/server-git",
-        {
-          "repository": "/path/to/git/repo"
-        }
+        "--repository",
+        "/path/to/git/repo"
       ],
       "env": {}
     }

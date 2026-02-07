@@ -17,25 +17,26 @@ export default function Executions() {
   const [taskFilter, setTaskFilter] = useState<string>('')
 
   // Fetch executions
-  const { data: executionsData = { items: [] as TaskExecution[], total: 0 }, isLoading } = useQuery({
+  const { data: executionsData, isLoading } = useQuery({
     queryKey: ['executions', { page, status: statusFilter, task_id: taskFilter }],
     queryFn: async () => {
-      const filters: { status?: ExecutionStatus; task_id?: string } = {}
-      if (statusFilter !== 'all') {
-        filters.status = statusFilter as ExecutionStatus
-      }
-      if (taskFilter) {
-        filters.task_id = taskFilter
-      }
-      const res = await executionsApi.getAll({
+      const params: { page: number; page_size: number; status?: ExecutionStatus; task_id?: string } = {
         page,
         page_size: 20,
-        filters,
-      })
+      }
+      if (statusFilter !== 'all') {
+        params.status = statusFilter as ExecutionStatus
+      }
+      if (taskFilter) {
+        params.task_id = taskFilter
+      }
+      const res = await executionsApi.getAll(params)
       return res.data
     },
     refetchInterval: 5000, // Auto-refresh for running executions
   })
+  const executions = executionsData?.executions || []
+  const total = executionsData?.total || 0
 
   const getStatusBadgeVariant = (status: ExecutionStatus) => {
     switch (status) {
@@ -51,7 +52,7 @@ export default function Executions() {
     }
   }
 
-  const totalPages = Math.ceil(executionsData.total / 20)
+  const totalPages = Math.ceil(total / 20)
 
   return (
     <div className="p-8 space-y-6">
@@ -91,12 +92,12 @@ export default function Executions() {
       {/* Executions Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Executions ({executionsData.total})</CardTitle>
+          <CardTitle>Executions ({total})</CardTitle>
         </CardHeader>
         <CardContent>
           {isLoading ? (
             <div className="text-center py-8 text-muted-foreground">Loading...</div>
-          ) : executionsData.items.length === 0 ? (
+          ) : executions.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               No executions found. Run a task to see results.
             </div>
@@ -114,7 +115,7 @@ export default function Executions() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {executionsData.items.map((execution) => (
+                  {executions.map((execution) => (
                     <TableRow key={execution.id}>
                       <TableCell className="font-medium">{execution.task_id}</TableCell>
                       <TableCell>

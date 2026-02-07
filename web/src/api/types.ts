@@ -39,14 +39,37 @@ export interface TaskExecution {
   retry_scheduled_at?: string
 }
 
-// Daemon status
+// Daemon status - matches backend DaemonStatusResponse
 export interface DaemonStatus {
-  running: boolean
-  pid?: number
-  uptime?: number
+  status: 'running' | 'stopped' | 'unknown'
+  pid?: number | null
+  uptime_seconds?: number | null
+  active_jobs: number
 }
 
-// API request/response types
+// Daemon operation response
+export interface DaemonOperationResponse {
+  success: boolean
+  message: string
+  pid?: number | null
+}
+
+// API request/response types - specific list responses matching backend
+export interface TaskListResponse {
+  tasks: Task[]
+  total: number
+  page: number
+  page_size: number
+}
+
+export interface ExecutionListResponse {
+  executions: TaskExecution[]
+  total: number
+  page: number
+  page_size: number
+}
+
+// Deprecated: Use TaskListResponse or ExecutionListResponse instead
 export interface PaginatedResponse<T> {
   items: T[]
   total: number
@@ -54,6 +77,7 @@ export interface PaginatedResponse<T> {
   page_size: number
 }
 
+// Deprecated: Execution filters now passed as query params
 export interface ExecutionFilter {
   task_id?: string
   status?: ExecutionStatus

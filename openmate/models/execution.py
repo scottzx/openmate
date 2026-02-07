@@ -59,6 +59,18 @@ class TaskExecution(Base):
     # Duration (calculated field, stored for performance)
     duration_seconds: Mapped[int | None] = mapped_column(sqlalchemy.Integer, nullable=True)
 
+    # Claude API metrics
+    duration_ms: Mapped[int | None] = mapped_column(sqlalchemy.Integer, nullable=True)
+    duration_api_ms: Mapped[int | None] = mapped_column(sqlalchemy.Integer, nullable=True)
+    num_turns: Mapped[int | None] = mapped_column(sqlalchemy.Integer, nullable=True)
+    total_cost_usd: Mapped[float | None] = mapped_column(sqlalchemy.Float, nullable=True)
+
+    # Token usage statistics (from usage field in response)
+    usage_stats: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+
+    # Request UUID
+    request_uuid: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
     # Output
     output_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     output_json: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)

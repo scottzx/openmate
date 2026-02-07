@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, executionsApi } from '@/api'
-import type { Task } from '@/api'
+import type { Task, TaskListResponse } from '@/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -24,13 +24,14 @@ export default function Tasks() {
   const [search, setSearch] = useState('')
 
   // Fetch tasks
-  const { data: tasks = [] as Task[], isLoading } = useQuery<Task[]>({
+  const { data: tasksData, isLoading } = useQuery<TaskListResponse>({
     queryKey: ['tasks'],
     queryFn: async () => {
       const res = await tasksApi.getAll()
       return res.data
     },
   })
+  const tasks = tasksData?.tasks || []
 
   // Enable task mutation
   const enableMutation = useMutation({

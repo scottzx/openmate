@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { tasksApi, executionsApi, daemonApi } from '@/api'
-import type { Task, TaskExecution } from '@/api'
+import type { Task, TaskExecution, TaskListResponse } from '@/api'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Badge } from '@/components/ui/badge'
@@ -10,17 +10,18 @@ import { format } from 'date-fns'
 
 export default function Dashboard() {
   // Fetch tasks
-  const { data: tasks = [] as Task[] } = useQuery<Task[]>({
+  const { data: tasksData } = useQuery<TaskListResponse>({
     queryKey: ['tasks'],
     queryFn: async () => {
       const res = await tasksApi.getAll()
       return res.data
     },
   })
+  const tasks = tasksData?.tasks || []
 
   // Fetch recent executions
-  const { data: executionsData = { items: [] } } = useQuery<{
-    items: TaskExecution[]
+  const { data: executionsData } = useQuery<{
+    executions: TaskExecution[]
     total: number
   }>({
     queryKey: ['executions', { page: 1, page_size: 10 }],
@@ -29,9 +30,10 @@ export default function Dashboard() {
       return res.data
     },
   })
+  const executions = executionsData?.executions || []
 
   // Fetch daemon status
-  const { data: daemonStatus = { running: false } } = useQuery({
+  const { data: daemonStatus } = useQuery({
     queryKey: ['daemon-status'],
     queryFn: async () => {
       const res = await daemonApi.getStatus()
@@ -43,15 +45,15 @@ export default function Dashboard() {
   // Calculate stats
   const totalTasks = tasks.length
   const enabledTasks = tasks.filter((t: Task) => t.enabled).length
-  const runningExecutions = executionsData.items.filter(
+  const runningExecutions = executions.filter(
     (e: TaskExecution) => e.status === 'running'
   ).length
-  const completedExecutions = executionsData.items.filter(
+  const completedExecutions = executions.filter(
     (e: TaskExecution) => e.status === 'completed'
   ).length
   const successRate =
-    executionsData.items.length > 0
-      ? Math.round((completedExecutions / executionsData.items.length) * 100)
+    executions.length > 0
+      ? Math.round((completedExecutions / executions.length) * 100)
       : 0
 
   const getStatusBadgeVariant = (status: string) => {
@@ -117,10 +119,12 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {daemonStatus.running ? 'Running' : 'Stopped'}
+              {daemonStatus?.status === 'running' ? 'Running' : 'Stopped'}
             </div>
             <p className="text-xs text-muted-foreground">
-              {daemonStatus.running ? `PID: ${daemonStatus.pid}` : 'Not running'}
+              {daemonStatus?.status === 'running'
+                ? `Active Jobs: ${daemonStatus.active_jobs}`
+                : 'Not running'}
             </p>
           </CardContent>
         </Card>
@@ -132,7 +136,7 @@ export default function Dashboard() {
           <CardTitle>Recent Executions</CardTitle>
         </CardHeader>
         <CardContent>
-          {executionsData.items.length === 0 ? (
+          {executions.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
               No executions yet. Run a task to see results.
             </div>
@@ -148,7 +152,7 @@ export default function Dashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {executionsData.items.map((execution) => (
+                {executions.map((execution) => (
                   <TableRow key={execution.id}>
                     <TableCell className="font-medium">{execution.task_id}</TableCell>
                     <TableCell>

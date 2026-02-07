@@ -61,10 +61,14 @@ class ClaudeExecutor:
             extra={"task_id": task.id, "execution_id": execution.id},
         )
 
+        # Get the prompt
+        prompt = self.get_prompt(task)
+
         try:
-            # Run subprocess
+            # Run subprocess with prompt as input
             result = subprocess.run(
                 cmd,
+                input=prompt,  # Pass prompt via stdin
                 capture_output=True,
                 text=True,
                 timeout=task.timeout,
@@ -72,47 +76,59 @@ class ClaudeExecutor:
                 check=False,
             )
 
-            # Parse output
-            output_text = result.stdout
-
-            if result.returncode != 0:
-                # Execution failed
-                error_msg = result.stderr or "Unknown error"
-                execution.status = ExecutionStatus.FAILED
-                execution.error_message = error_msg
-                execution.output_text = output_text
-                logger.error(
-                    f"Task {task.id} failed with code {result.returncode}: {error_msg}",
-                    extra={"task_id": task.id, "execution_id": execution.id},
-                )
-                return execution
-
-            # Extract session ID from stderr
-            session_id = self._extract_session_id(result.stderr)
-            execution.claude_session_id = session_id
-
             # Parse output based on format
             if task.output_format == "json":
                 try:
-                    output_json = json.loads(output_text)
+                    output_json = json.loads(result.stdout)
 
                     # Validate against schema if provided
                     if task.json_schema:
                         jsonschema.validate(instance=output_json, schema=task.json_schema)
 
+                    # Extract session ID from JSON response
+                    session_id = output_json.get("session_id")
+                    execution.claude_session_id = session_id
+
+                    # Store full JSON response
                     execution.output_json = output_json
-                    execution.output_text = output_text
+
+                    # Extract result text for output_text
+                    execution.output_text = output_json.get("result", result.stdout)
+
+                    # Extract Claude API metrics
+                    execution.duration_ms = output_json.get("duration_ms")
+                    execution.duration_api_ms = output_json.get("duration_api_ms")
+                    execution.num_turns = output_json.get("num_turns")
+                    execution.total_cost_usd = output_json.get("total_cost_usd")
+                    execution.usage_stats = output_json.get("usage")
+                    execution.request_uuid = output_json.get("uuid")
+
                 except json.JSONDecodeError as e:
                     execution.status = ExecutionStatus.FAILED
                     execution.error_message = f"Invalid JSON output: {e}"
-                    execution.output_text = output_text
+                    execution.output_text = result.stdout
                     logger.error(
                         f"Task {task.id} produced invalid JSON: {e}",
                         extra={"task_id": task.id, "execution_id": execution.id},
                     )
                     return execution
             else:
+                # Text output - extract session ID from stderr
+                output_text = result.stdout
+                session_id = self._extract_session_id(result.stderr)
+                execution.claude_session_id = session_id
                 execution.output_text = output_text
+
+            if result.returncode != 0:
+                # Execution failed
+                error_msg = result.stderr or "Unknown error"
+                execution.status = ExecutionStatus.FAILED
+                execution.error_message = error_msg
+                logger.error(
+                    f"Task {task.id} failed with code {result.returncode}: {error_msg}",
+                    extra={"task_id": task.id, "execution_id": execution.id},
+                )
+                return execution
 
             # Success
             execution.status = ExecutionStatus.COMPLETED

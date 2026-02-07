@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime
+from pathlib import Path
 from typing import Callable
 
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -201,11 +202,14 @@ class TaskScheduler:
         """
         Wrapper for executing task in scheduler context.
 
+        APScheduler runs this in a thread pool executor, which doesn't have
+        an event loop. We use asyncio.run() to create a new event loop for
+        each task execution.
+
         Args:
             task_id: Task ID to execute
         """
-        # Run async execution in event loop
-        asyncio.create_task(self._execute_task_wrapper_async(task_id))
+        asyncio.run(self._execute_task_wrapper_async(task_id))
 
     async def _execute_task_wrapper_async(self, task_id: str) -> None:
         """
@@ -286,6 +290,13 @@ class TaskScheduler:
                         "started_at": execution.started_at,
                         "completed_at": execution.completed_at,
                         "duration_seconds": execution.duration_seconds,
+                        # Claude API metrics
+                        "duration_ms": execution.duration_ms,
+                        "duration_api_ms": execution.duration_api_ms,
+                        "num_turns": execution.num_turns,
+                        "total_cost_usd": execution.total_cost_usd,
+                        "usage_stats": execution.usage_stats,
+                        "request_uuid": execution.request_uuid,
                     },
                 )
 
