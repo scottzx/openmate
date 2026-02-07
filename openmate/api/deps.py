@@ -68,7 +68,17 @@ async def get_execution_repository(
 
 async def get_scheduler():
     """
-    Get scheduler instance.
+    Get scheduler instance (returns None if not initialized).
+
+    Returns:
+        Task scheduler or None
+    """
+    return _scheduler
+
+
+async def require_scheduler():
+    """
+    Get scheduler instance (raises if not initialized).
 
     Returns:
         Task scheduler

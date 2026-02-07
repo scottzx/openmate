@@ -1,0 +1,28 @@
+# OpenMate Global Settings
+
+# Claude AI Configuration
+claude:
+  model: sonnet  # claude model to use (sonnet, haiku, opus)
+  timeout: 300   # execution timeout in seconds (max 3600)
+
+# MCP Server Configuration
+mcp:
+  config_path: config/.mcp.json  # path to MCP server configuration
+
+# Scheduler Configuration
+scheduler:
+  timezone: UTC        # timezone for scheduled tasks
+  max_workers: 3       # maximum concurrent task executions
+
+# Database Configuration
+database:
+  url: sqlite:///data/openmate.db  # database connection URL
+  echo: false                      # echo SQL statements (for debugging)
+
+# API Server Configuration (optional)
+api:
+  host: 0.0.0.0           # API server host
+  port: 8000              # API server port
+  cors_origins:           # allowed CORS origins
+    - http://localhost:5173
+    - http://localhost:3000

@@ -1,9 +1,11 @@
 """Pydantic schemas for daemon control API."""
 
+from enum import Enum
+
 from pydantic import BaseModel, Field
 
 
-class DaemonStatus(str, str):
+class DaemonStatus(str, Enum):
     """Daemon status enum."""
 
     RUNNING = "running"
