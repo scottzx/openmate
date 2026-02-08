@@ -13,6 +13,67 @@ Claude-based task scheduler for intelligent automation.
 - **Async Execution**: Tasks run in background, survive client disconnects
 - **DingTalk Integration**: Conversational Claude via DingTalk IM with session persistence
 
+## Prerequisites
+
+Before installing OpenMate, you need to set up Claude CLI (Claude Code) globally.
+
+### 1. Install Claude CLI
+
+```bash
+# Using npm (recommended)
+npm install -g @anthropic-ai/claude-code
+
+# Or using yarn
+yarn global add @anthropic-ai/claude-code
+```
+
+### 2. Configure Claude CLI
+
+Set up your Anthropic API key:
+
+```bash
+# Set your API key
+export ANTHROPIC_API_KEY="your_api_key_here"
+
+# Optional: Set custom base URL (for enterprise deployments)
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"
+```
+
+Verify your installation:
+
+```bash
+# Check Claude CLI version
+claude --version
+
+# Test the CLI (should respond successfully)
+echo "Hello, Claude!" | claude -p -
+```
+
+### 3. Configure Authentication
+
+Claude CLI can be configured via environment variables or config file:
+
+**Via Environment Variables:**
+
+```bash
+# Add to ~/.bashrc or ~/.zshrc
+export ANTHROPIC_API_KEY="sk-ant-api03-..."
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"  # Optional
+```
+
+**Via Config File:**
+
+Create `~/.claude/config.json`:
+
+```json
+{
+  "apiKey": "sk-ant-api03-...",
+  "baseUrl": "https://api.anthropic.com"
+}
+```
+
+For more details, see [Claude Code documentation](https://docs.anthropic.com/claude-code).
+
 ## Quick Start
 
 ```bash

@@ -13,6 +13,67 @@
 - **异步执行**: 任务后台运行，客户端断开不受影响
 - **钉钉集成**: 通过钉钉 IM 进行对话式 Claude 交互，支持会话持久化
 
+## 前置条件
+
+在安装 OpenMate 之前，需要全局安装并配置 Claude CLI (Claude Code)。
+
+### 1. 安装 Claude CLI
+
+```bash
+# 使用 npm（推荐）
+npm install -g @anthropic-ai/claude-code
+
+# 或使用 yarn
+yarn global add @anthropic-ai/claude-code
+```
+
+### 2. 配置 Claude CLI
+
+设置你的 Anthropic API 密钥：
+
+```bash
+# 设置 API 密钥
+export ANTHROPIC_API_KEY="your_api_key_here"
+
+# 可选：设置自定义 Base URL（用于企业部署）
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"
+```
+
+验证安装：
+
+```bash
+# 检查 Claude CLI 版本
+claude --version
+
+# 测试 CLI（应该成功响应）
+echo "你好，Claude！" | claude -p -
+```
+
+### 3. 配置认证
+
+Claude CLI 可以通过环境变量或配置文件进行配置：
+
+**通过环境变量：**
+
+```bash
+# 添加到 ~/.bashrc 或 ~/.zshrc
+export ANTHROPIC_API_KEY="sk-ant-api03-..."
+export ANTHROPIC_BASE_URL="https://api.anthropic.com"  # 可选
+```
+
+**通过配置文件：**
+
+创建 `~/.claude/config.json`：
+
+```json
+{
+  "apiKey": "sk-ant-api03-...",
+  "baseUrl": "https://api.anthropic.com"
+}
+```
+
+更多详情请参阅 [Claude Code 文档](https://docs.anthropic.com/claude-code)。
+
 ## 快速开始
 
 ```bash
