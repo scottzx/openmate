@@ -47,6 +47,12 @@ async def lifespan(app: FastAPI):
     except FileNotFoundError:
         logger.warning("Configuration file not found, using defaults")
 
+    # Import all models to ensure they're registered with Base metadata
+    # This must be done before init_db() so tables are created
+    from openmate.models.dingtalk_session import DingTalkSession
+    from openmate.models.execution import ExecutionLog, TaskExecution
+    from openmate.models.task import Task
+
     # Initialize database
     try:
         await init_db(

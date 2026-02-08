@@ -117,7 +117,7 @@ async def drop_all() -> None:
 
 
 # Note: Models are automatically registered with Base when imported.
-# Import models elsewhere to ensure they're available for create_all().
+# Import models in main.py or before calling init_db() to ensure tables are created.
 __all__ = [
     "Base",
     "get_engine",

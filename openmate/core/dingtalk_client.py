@@ -1,20 +1,79 @@
-"""DingTalk Stream client for receiving and sending messages."""
+"""DingTalk Stream client using official SDK."""
 
 import asyncio
 import logging
 from typing import Awaitable, Callable
 
-import httpx
+import dingtalk_stream
+from dingtalk_stream import AckMessage, ChatbotMessage
 
 logger = logging.getLogger(__name__)
 
 
-class DingTalkStreamClient:
-    """DingTalk Stream mode client.
+class DingTalkMessageHandler(dingtalk_stream.ChatbotHandler):
+    """Handler for DingTalk chatbot messages."""
 
-    Manages WebSocket connection to DingTalk for receiving messages
-    and sending replies via REST API.
-    """
+    def __init__(self, message_callback: Callable[[dict], Awaitable[None]]):
+        """
+        Initialize message handler.
+
+        Args:
+            message_callback: Async callback for processing messages
+        """
+        super().__init__()
+        self.message_callback = message_callback
+        self.current_webhook: str | None = None
+        self.current_message: ChatbotMessage | None = None
+
+    async def process(self, callback: dingtalk_stream.CallbackMessage):
+        """
+        Process incoming chatbot message.
+
+        Args:
+            callback: Callback message from DingTalk
+
+        Returns:
+            Tuple of (status, message)
+        """
+        try:
+            # Parse message
+            incoming_message = ChatbotMessage.from_dict(callback.data)
+
+            # Save webhook URL for sending replies
+            self.current_webhook = incoming_message.session_webhook
+            self.current_message = incoming_message
+
+            # Extract message data
+            message_data = {
+                "conversation_id": incoming_message.conversation_id,
+                "sender_id": incoming_message.sender_id,
+                "sender_nick": incoming_message.sender_nick,
+                "sender_staff_id": incoming_message.sender_staff_id,
+                "conversation_type": incoming_message.conversation_type,
+                "content": {
+                    "text": incoming_message.text.content if incoming_message.text else None,
+                },
+                "session_webhook": incoming_message.session_webhook,
+                "at_users": incoming_message.at_users,
+                "conversation_title": incoming_message.conversation_title,
+            }
+
+            logger.info(
+                f"Received message from {incoming_message.sender_nick} in {incoming_message.conversation_id}: {message_data['content']['text'][:50] if message_data['content']['text'] else ''}"
+            )
+
+            # Call the message callback
+            await self.message_callback(message_data)
+
+            return AckMessage.STATUS_OK, "OK"
+
+        except Exception as e:
+            logger.error(f"Error processing message: {e}", exc_info=True)
+            return AckMessage.STATUS_SYSTEM_EXCEPTION, str(e)
+
+
+class DingTalkStreamClient:
+    """DingTalk Stream client using official SDK."""
 
     def __init__(
         self,
@@ -33,104 +92,93 @@ class DingTalkStreamClient:
         self.client_id = client_id
         self.client_secret = client_secret
         self.on_message_callback = on_message_callback
-        self._access_token: str | None = None
-        self._connected = False
-        self._websocket = None
-        self._receive_task: asyncio.Task | None = None
+        self._client: dingtalk_stream.DingTalkStreamClient | None = None
+        self._message_handler: DingTalkMessageHandler | None = None
+        self._thread: any = None
 
     @property
     def is_connected(self) -> bool:
-        """Check if WebSocket connection is active."""
-        return self._connected and self._websocket is not None
+        """Check if Stream connection is active."""
+        return self._client is not None and self._message_handler is not None
 
-    async def start(self) -> None:
-        """Start Stream connection."""
+    def start_forever(self) -> None:
+        """
+        Start Stream connection (blocking).
+
+        This method blocks until the program is interrupted.
+        Should be run in a separate thread.
+        """
         logger.info("Starting DingTalk Stream connection...")
 
-        # Get access token first
-        await self._refresh_token()
+        # Create credential
+        credential = dingtalk_stream.Credential(
+            client_id=self.client_id,
+            client_secret=self.client_secret,
+        )
 
-        # Start WebSocket connection
-        # Note: This is a simplified implementation
-        # In production, use the official dingtalk-stream-sdk
-        self._connected = True
+        # Create message handler
+        self._message_handler = DingTalkMessageHandler(
+            message_callback=self.on_message_callback
+        )
+
+        # Create client
+        self._client = dingtalk_stream.DingTalkStreamClient(credential)
+
+        # Register callback handler
+        self._client.register_callback_handler(
+            ChatbotMessage.TOPIC,  # '/v1.0/im/bot/messages/get'
+            self._message_handler
+        )
+
         logger.info("DingTalk Stream connection established")
+
+        # Start the client (blocking)
+        self._client.start_forever()
+
+    async def start(self) -> None:
+        """
+        Start Stream connection in background thread.
+
+        This is a non-blocking version that runs the client in a daemon thread.
+        """
+        import threading
+
+        if self._thread is not None:
+            logger.warning("DingTalk client is already running")
+            return
+
+        # Start in a daemon thread
+        self._thread = threading.Thread(target=self.start_forever, daemon=True)
+        self._thread.start()
+
+        # Wait a bit for connection to establish
+        await asyncio.sleep(1)
+
+        if self._thread.is_alive():
+            logger.info("DingTalk client started in background thread")
+        else:
+            logger.error("Failed to start DingTalk client")
 
     async def stop(self) -> None:
         """Stop Stream connection."""
         logger.info("Stopping DingTalk Stream connection...")
 
-        self._connected = False
-
-        if self._receive_task:
-            self._receive_task.cancel()
-            try:
-                await self._receive_task
-            except asyncio.CancelledError:
-                pass
-            self._receive_task = None
-
-        if self._websocket:
-            await self._websocket.close()
-            self._websocket = None
+        # SDK doesn't provide a clean shutdown method
+        # The daemon thread will be terminated when the process exits
+        self._client = None
+        self._message_handler = None
+        self._thread = None
 
         logger.info("DingTalk Stream connection stopped")
 
-    async def _refresh_token(self) -> None:
-        """Refresh access token."""
-        url = "https://api.dingtalk.com/v1.0/oauth2/accessToken"
-        data = {
-            "appKey": self.client_id,
-            "appSecret": self.client_secret,
-        }
+    def get_current_webhook(self) -> str | None:
+        """Get the current session webhook URL for sending replies."""
+        if self._message_handler:
+            return self._message_handler.current_webhook
+        return None
 
-        async with httpx.AsyncClient() as client:
-            response = await client.post(url, json=data)
-            response.raise_for_status()
-            result = response.json()
-            self._access_token = result.get("accessToken")
-
-        logger.debug("Access token refreshed")
-
-    async def send_text(self, conversation_id: str, text: str) -> dict:
-        """
-        Send text message to DingTalk conversation.
-
-        Args:
-            conversation_id: Target conversation ID
-            text: Message text content
-
-        Returns:
-            API response dict
-        """
-        if not self._access_token:
-            await self._refresh_token()
-
-        url = "https://api.dingtalk.com/v1.0/im/conversations/sendMessages"
-        headers = {
-            "x-acs-dingtalk-access-token": self._access_token,
-            "Content-Type": "application/json",
-        }
-
-        payload = {
-            "conversationId": conversation_id,
-            "msgType": "text",
-            "msgContent": {"content": text},
-        }
-
-        async with httpx.AsyncClient() as client:
-            response = await client.post(url, headers=headers, json=payload)
-            response.raise_for_status()
-            return response.json()
-
-    async def _handle_websocket_message(self, message: dict) -> None:
-        """
-        Handle incoming WebSocket message.
-
-        Args:
-            message: Raw message from DingTalk
-        """
-        try:
-            await self.on_message_callback(message)
-        except Exception as e:
-            logger.error(f"Error handling message: {e}", exc_info=True)
+    def get_current_message(self) -> ChatbotMessage | None:
+        """Get the current incoming message."""
+        if self._message_handler:
+            return self._message_handler.current_message
+        return None

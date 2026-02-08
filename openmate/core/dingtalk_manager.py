@@ -59,35 +59,38 @@ class DingTalkManager:
         Handle incoming message from DingTalk.
 
         Args:
-            message: Raw message dict from DingTalk Stream API
+            message: Message data dict from SDK
         """
         try:
-            # Extract message content
-            content = message.get("content", {})
-            conversation_id = message.get("conversationId")
-            sender_id = message.get("senderId", "unknown")
+            # Extract fields using SDK's naming convention
+            conversation_id = message.get("conversation_id")
+            sender_id = message.get("sender_id", "unknown")
+            sender_nick = message.get("sender_nick", "unknown")
+            session_webhook = message.get("session_webhook")
 
             if not conversation_id:
-                logger.warning("Received message without conversationId")
+                logger.warning("Received message without conversation_id")
                 return
 
             # Extract text content
-            text = self._extract_text(content)
+            content = message.get("content", {})
+            text = content.get("text") if content else None
+
             if not text:
                 logger.warning(f"Received message without text content: {message}")
                 return
 
             logger.info(
-                f"Received message from {sender_id} in {conversation_id}: {text[:100]}"
+                f"Received message from {sender_nick} in {conversation_id}: {text[:100]}"
             )
 
             # Check for /clean command
             if text.strip() == "/clean":
-                await self._handle_clean_command(conversation_id)
+                await self._handle_clean_command(conversation_id, session_webhook)
                 return
 
             # Execute Claude conversation
-            await self._execute_claude_conversation(conversation_id, text)
+            await self._execute_claude_conversation(conversation_id, text, session_webhook)
 
         except Exception as e:
             logger.error(f"Error handling message: {e}", exc_info=True)
@@ -102,19 +105,16 @@ class DingTalkManager:
         Returns:
             Text content or None
         """
-        # Handle text message format
-        if content.get("contentType") == "text":
-            return content.get("text")
+        # SDK provides text directly in content.text
+        return content.get("text")
 
-        # Handle other formats as needed
-        return None
-
-    async def _handle_clean_command(self, conversation_id: str) -> None:
+    async def _handle_clean_command(self, conversation_id: str, session_webhook: str | None = None) -> None:
         """
         Handle /clean command to clear conversation state.
 
         Args:
             conversation_id: DingTalk conversation ID
+            session_webhook: Webhook URL for sending reply
         """
         cleared = await self.session_manager.clear_session(conversation_id)
 
@@ -125,12 +125,13 @@ class DingTalkManager:
             message = "✅ No previous session found. Already fresh!"
             logger.info(f"No session to clear for conversation {conversation_id}")
 
-        await self.client.send_text(conversation_id, message)
+        await self._send_reply(message, session_webhook)
 
     async def _execute_claude_conversation(
         self,
         conversation_id: str,
         user_message: str,
+        session_webhook: str | None = None,
     ) -> None:
         """
         Execute Claude conversation and send reply.
@@ -138,6 +139,7 @@ class DingTalkManager:
         Args:
             conversation_id: DingTalk conversation ID
             user_message: User's message text
+            session_webhook: Webhook URL for sending reply
         """
         try:
             # Get existing session or create new one
@@ -173,12 +175,40 @@ class DingTalkManager:
                 logger.info(f"Updated session {new_session_id} for conversation {conversation_id}")
 
             # Send reply to DingTalk
-            await self.client.send_text(conversation_id, response_text)
+            await self._send_reply(response_text, session_webhook)
 
         except Exception as e:
             logger.error(f"Error executing Claude conversation: {e}", exc_info=True)
             error_message = f"❌ Error processing your message: {str(e)}"
-            await self.client.send_text(conversation_id, error_message)
+            await self._send_reply(error_message, session_webhook)
+
+    async def _send_reply(self, text: str, session_webhook: str | None) -> None:
+        """
+        Send reply message through DingTalk webhook.
+
+        Args:
+            text: Reply text content
+            session_webhook: Webhook URL from SDK
+        """
+        if not session_webhook:
+            logger.error("No session_webhook available for sending reply")
+            return
+
+        try:
+            import requests
+
+            payload = {
+                "msgtype": "text",
+                "text": {"content": text},
+            }
+
+            response = requests.post(session_webhook, json=payload)
+            response.raise_for_status()
+
+            logger.info(f"Reply sent successfully: {text[:50]}...")
+
+        except Exception as e:
+            logger.error(f"Failed to send reply: {e}", exc_info=True)
 
     def _create_temp_task(self, user_prompt: str) -> Any:
         """
