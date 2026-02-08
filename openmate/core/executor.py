@@ -175,6 +175,7 @@ class ClaudeExecutor:
         cmd = [
             "claude",
             "-p",  # Use prompt from stdin
+            "--dangerously-skip-permissions",  # Bypass permission checks for automated execution
         ]
 
         # Output format
