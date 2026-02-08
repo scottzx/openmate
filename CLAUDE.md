@@ -35,6 +35,9 @@ SQLite Database (openmate/models/)
 - [`scheduler.py`](openmate/core/scheduler.py) - APScheduler integration, cron/interval triggers
 - [`config.py`](openmate/core/config.py) - YAML config loader with env var interpolation
 - [`mcp_manager.py`](openmate/core/mcp_manager.py) - MCP server management
+- [`dingtalk_manager.py`](openmate/core/dingtalk_manager.py) - DingTalk IM integration for conversational Claude
+- [`dingtalk_client.py`](openmate/core/dingtalk_client.py) - DingTalk Stream API client
+- [`dingtalk_session_manager.py`](openmate/core/dingtalk_session_manager.py) - Session state per DingTalk conversation
 
 **API Layer ([`openmate/api/`](openmate/api/))**
 - [`main.py`](openmate/api/main.py) - FastAPI app setup, exception handlers, middleware
@@ -42,6 +45,7 @@ SQLite Database (openmate/models/)
 - [`routes/executions.py`](openmate/api/routes/executions.py) - Execution management
 - [`routes/daemon.py`](openmate/api/routes/daemon.py) - Daemon process control
 - [`routes/websocket.py`](openmate/api/routes/websocket.py) - Real-time log streaming
+- [`routes/dingtalk.py`](openmate/api/routes/dingtalk.py) - DingTalk integration status/control
 
 **Models ([`openmate/models/`](openmate/models/))**
 - [`task.py`](openmate/models/task.py) - Task SQLAlchemy model
@@ -55,13 +59,19 @@ SQLite Database (openmate/models/)
 - `pages/` - Dashboard, Tasks, Executions, TaskEditor pages
 - `components/` - Reusable UI components (shadcn/ui)
 
+**Daemon ([`openmate/daemon/`](openmate/daemon/))**
+- [`process.py`](openmate/daemon/process.py) - Daemon process management with PID file, signal handling
+
+**CLI ([`openmate/cli/`](openmate/cli/))**
+- [`main.py`](openmate/cli/main.py) - CLI for daemon control (start/stop/restart/status)
+
 ## Development Commands
 
 ### Backend (Python)
 
 ```bash
 # Install dependencies
-pip install -r requirements.txt
+pip install -e .
 
 # Run development server
 uvicorn openmate.api.main:app --reload --port 8000
@@ -73,6 +83,16 @@ mypy openmate
 
 # Run tests
 pytest
+
+# Run specific test file
+pytest tests/test_api.py
+pytest tests/test_execution.py
+
+# Control daemon via CLI
+openmate start       # Start daemon
+openmate stop        # Stop daemon
+openmate restart     # Restart daemon
+openmate status      # Show daemon status
 ```
 
 ### Frontend (React)
@@ -102,6 +122,21 @@ Configuration files in [`config/`](config/):
 
 Environment variable interpolation supported: `${VAR:-default}`
 
+## DingTalk Integration
+
+OpenMate supports conversational Claude via DingTalk IM. When enabled:
+
+- **Stream Mode** - Uses official DingTalk Stream SDK for real-time message handling
+- **Session Management** - Each conversation maintains Claude session state for multi-turn conversations
+- **Session Resumption** - Previous sessions are resumed automatically for continuous conversation
+- **Commands** - `/clean` command clears conversation state and starts fresh session
+
+DingTalk configuration in [`settings.yaml`](config/settings.yaml) under `dingtalk` section:
+- `client_id`, `client_secret` - DingTalk app credentials
+- `enabled` - Toggle integration on/off
+
+Session state managed by [`DingTalkSessionManager`](openmate/core/dingtalk_session_manager.py) maps DingTalk conversation IDs to Claude session IDs.
+
 ## Task Execution Flow
 
 1. **Schedule/Trigger** - Task triggered via cron/interval or manual API call
@@ -118,6 +153,7 @@ Tasks execute via Claude CLI with:
 - `--output-format json` - Structured JSON output
 - `--mcp-config` - Share MCP servers across tasks
 - `--resume SESSION_ID` - Continue interrupted conversations
+- `--skip-permission-check` - Bypass Claude's "Are you sure?" prompts for automated execution
 
 Claude session IDs are extracted from stderr and stored for resumption.
 
@@ -150,6 +186,11 @@ API client ([`web/src/api/client.ts`](web/src/api/client.ts)) uses axios with ba
 - `request_uuid` - Claude request identifier
 - Logs table with `stream_type` (stdout/stderr)
 
+**DingTalkSession** ([`openmate/models/dingtalk_session.py`](openmate/models/dingtalk_session.py))
+- `conversation_id` - DingTalk conversation identifier
+- `claude_session_id` - Associated Claude session for resumption
+- `created_at`, `updated_at` - Session timestamps
+
 ## Key Patterns
 
 - **Session Resume** - Store `claude_session_id` from execution, pass via `--resume` flag
@@ -157,3 +198,5 @@ API client ([`web/src/api/client.ts`](web/src/api/client.ts)) uses axios with ba
 - **Environment Interpolation** - Use `${VAR:-default}` in config for secrets
 - **Async/Await** - Backend uses async SQLAlchemy, frontend uses async/await
 - **Type Safety** - Backend Pydantic models, frontend TypeScript types
+- **DingTalk Conversations** - Map DingTalk `conversation_id` to Claude `session_id` for multi-turn IM sessions
+- **Daemon Signals** - SIGTERM/SIGINT handlers trigger graceful shutdown with PID file cleanup
