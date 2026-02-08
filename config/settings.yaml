@@ -26,3 +26,9 @@ api:
   cors_origins:           # allowed CORS origins
     - http://localhost:5173
     - http://localhost:3000
+
+# DingTalk Integration Configuration
+dingtalk:
+  enabled: true                                    # Enable DingTalk integration
+  client_id: ${DINGTALK_CLIENT_ID}                 # DingTalk Client ID (AppKey)
+  client_secret: ${DINGTALK_CLIENT_SECRET}         # DingTalk Client Secret (AppSecret)

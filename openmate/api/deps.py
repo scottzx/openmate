@@ -11,6 +11,7 @@ from openmate.models.crud import ExecutionRepository, TaskRepository
 # Singleton instances (will be set by main app)
 _scheduler: any = None
 _ws_manager: any = None
+_dingtalk_manager: any = None
 
 
 def set_scheduler(scheduler):
@@ -108,3 +109,24 @@ async def get_ws_manager():
 
         raise HTTPException(status_code=503, detail="WebSocket manager not initialized")
     return _ws_manager
+
+
+def set_dingtalk_manager(dingtalk_manager):
+    """
+    Set global DingTalk manager instance.
+
+    Args:
+        dingtalk_manager: DingTalk manager instance
+    """
+    global _dingtalk_manager
+    _dingtalk_manager = dingtalk_manager
+
+
+async def get_dingtalk_manager():
+    """
+    Get DingTalk manager instance (returns None if not initialized).
+
+    Returns:
+        DingTalk manager or None
+    """
+    return _dingtalk_manager

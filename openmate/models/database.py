@@ -114,3 +114,15 @@ async def drop_all() -> None:
     engine = get_engine()
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
+
+
+# Note: Models are automatically registered with Base when imported.
+# Import models elsewhere to ensure they're available for create_all().
+__all__ = [
+    "Base",
+    "get_engine",
+    "get_session",
+    "init_db",
+    "close_db",
+    "drop_all",
+]

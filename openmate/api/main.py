@@ -61,6 +61,31 @@ async def lifespan(app: FastAPI):
     # Note: Scheduler is started separately (via daemon or CLI)
     # We don't auto-start it here for flexibility
 
+    # Initialize DingTalk if enabled
+    if global_settings.dingtalk.enabled:
+        try:
+            from openmate.api.deps import set_dingtalk_manager
+            from openmate.core.dingtalk_manager import DingTalkManager
+
+            # Get MCP config path if available
+            mcp_config_path = None
+            if global_settings.mcp.config_path:
+                from pathlib import Path
+
+                mcp_config_path = Path(global_settings.mcp.config_path)
+
+            dingtalk_manager = DingTalkManager(
+                config=global_settings.dingtalk,
+                mcp_config_path=mcp_config_path,
+            )
+            await dingtalk_manager.start()
+
+            # Set global instance
+            set_dingtalk_manager(dingtalk_manager)
+            logger.info("DingTalk integration initialized")
+        except Exception as e:
+            logger.error(f"Failed to initialize DingTalk: {e}", exc_info=True)
+
     yield
 
     # Shutdown
@@ -68,6 +93,14 @@ async def lifespan(app: FastAPI):
 
     if scheduler:
         await scheduler.stop()
+
+    # Stop DingTalk
+    from openmate.api.deps import get_dingtalk_manager
+
+    dingtalk_mgr = await get_dingtalk_manager()
+    if dingtalk_mgr:
+        await dingtalk_mgr.stop()
+        logger.info("DingTalk integration stopped")
 
 
 # Create FastAPI app
@@ -215,9 +248,10 @@ async def health_check():
 
 
 # Import routes
-from openmate.api.routes import daemon, executions, tasks
+from openmate.api.routes import daemon, dingtalk, executions, tasks
 
 # Register routes
 app.include_router(tasks.router, prefix="/api/v1", tags=["tasks"])
 app.include_router(executions.router, prefix="/api/v1", tags=["executions"])
 app.include_router(daemon.router, prefix="/api/v1", tags=["daemon"])
+app.include_router(dingtalk.router, prefix="/api/v1", tags=["dingtalk"])

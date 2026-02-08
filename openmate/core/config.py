@@ -58,6 +58,14 @@ class APIConfig(BaseModel):
     )
 
 
+class DingTalkConfig(BaseModel):
+    """DingTalk integration configuration."""
+
+    enabled: bool = Field(default=False, description="Enable DingTalk integration")
+    client_id: str = Field(default="", description="DingTalk Client ID (AppKey)")
+    client_secret: str = Field(default="", description="DingTalk Client Secret (AppSecret)")
+
+
 class Settings(BaseModel):
     """Global application settings."""
 
@@ -66,6 +74,7 @@ class Settings(BaseModel):
     scheduler: SchedulerConfig = Field(default_factory=SchedulerConfig)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     api: Optional[APIConfig] = Field(default=None, description="API configuration (optional)")
+    dingtalk: DingTalkConfig = Field(default_factory=DingTalkConfig, description="DingTalk configuration")
 
 
 class TaskDefinition(BaseModel):
